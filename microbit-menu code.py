@@ -1,6 +1,6 @@
 tryb = "MENU"
 pozycja_menu = 0
-LICZBA_OPCJI = 7
+LICZBA_OPCJI = 8
 
 emotka_idx = 0
 LICZBA_EMOTEK = 8
@@ -13,6 +13,11 @@ pet_energia = 80
 pet_tick = 0
 pet_spi = False
 
+motion_baza = 1024
+motion_prog = 240
+motion_alarm = False
+motion_aktywny = True
+
 waz = [[2, 2], [2, 3]]
 kierunek = 0
 jedzenie = [2, 2]
@@ -21,6 +26,15 @@ punkty = 0
 choinka_krok = 0
 ksztalt_idx = 0
 LICZBA_KSZTALTOW = 8
+
+def kalibruj_ruch():
+    global motion_baza, motion_alarm
+    motion_alarm = False
+    suma = 0
+    for _ in range(8):
+        suma += input.acceleration(Dimension.STRENGTH)
+        basic.pause(30)
+    motion_baza = suma / 8
 
 def rysuj_peta():
     basic.clear_screen()
@@ -108,7 +122,6 @@ def rysuj_ksztalt(idx, krok):
     if idx == 0:
         rysuj_choinke(krok)
     elif idx == 1:
-        # Kolo / owal
         basic.show_leds("""
             . # # # .
             # . . . #
@@ -117,7 +130,6 @@ def rysuj_ksztalt(idx, krok):
             . # # # .
             """)
     elif idx == 2:
-        # Kwadrat
         basic.show_leds("""
             # # # # #
             # . . . #
@@ -126,7 +138,6 @@ def rysuj_ksztalt(idx, krok):
             # # # # #
             """)
     elif idx == 3:
-        # Trojkat
         basic.show_leds("""
             . . # . .
             . # . # .
@@ -135,7 +146,6 @@ def rysuj_ksztalt(idx, krok):
             # # # # #
             """)
     elif idx == 4:
-        # Trapez
         basic.show_leds("""
             . . . . .
             . # # # .
@@ -144,7 +154,6 @@ def rysuj_ksztalt(idx, krok):
             . . . . .
             """)
     elif idx == 5:
-        # Romb
         basic.show_leds("""
             . . # . .
             . # . # .
@@ -153,7 +162,6 @@ def rysuj_ksztalt(idx, krok):
             . . # . .
             """)
     elif idx == 6:
-        # Krzyzyk / X
         basic.show_leds("""
             # . . . #
             . # . # .
@@ -162,7 +170,6 @@ def rysuj_ksztalt(idx, krok):
             # . . . #
             """)
     else:
-        # Strzalka w gore
         basic.show_leds("""
             . . # . .
             . # # # .
@@ -203,8 +210,16 @@ def rysuj_menu():
         basic.show_icon(IconNames.HAPPY)
     elif pozycja_menu == 5:
         rysuj_ksztalt(ksztalt_idx, 0)
-    else:
+    elif pozycja_menu == 6:
         basic.show_icon(IconNames.DIAMOND)
+    else:
+        basic.show_leds("""
+            . . . . #
+            . . . # #
+            . . # # #
+            . # # # #
+            # # # # #
+            """)
 
 def losuj_jedzenie():
     global jedzenie
@@ -244,6 +259,22 @@ def start_pet():
     music.play(music.tone_playable(587, music.beat(BeatFraction.SIXTEENTH)),
         music.PlaybackMode.IN_BACKGROUND)
 
+def start_motion():
+    global tryb, motion_aktywny, motion_alarm
+    tryb = "MOTION"
+    motion_aktywny = True
+    motion_alarm = False
+    music.set_volume(255)
+    basic.show_icon(IconNames.TARGET)
+    kalibruj_ruch()
+    basic.show_leds("""
+        . . # . .
+        . . # . .
+        . . # . .
+        . . . . .
+        . . # . .
+        """)
+
 def wejdz_w_opcje():
     global tryb, emotka_idx, choinka_krok, ksztalt_idx, liczba_idx
     if pozycja_menu == 0:
@@ -269,13 +300,15 @@ def wejdz_w_opcje():
         rysuj_ksztalt(ksztalt_idx, choinka_krok)
         music.play(music.tone_playable(659, music.beat(BeatFraction.EIGHTH)),
             music.PlaybackMode.IN_BACKGROUND)
-    else:
+    elif pozycja_menu == 6:
         tryb = "NUMBERS"
         liczba_idx = 0
         rysuj_liczbe()
+    else:
+        start_motion()
 
 def on_button_pressed_ab():
-    global pet_spi, pet_energia
+    global pet_spi, pet_energia, motion_aktywny, motion_alarm
     if tryb == "MENU":
         wejdz_w_opcje()
     elif tryb == "SNAKE":
@@ -293,10 +326,26 @@ def on_button_pressed_ab():
             music.play(music.tone_playable(587, music.beat(BeatFraction.EIGHTH)),
                 music.PlaybackMode.IN_BACKGROUND)
         rysuj_peta()
+    elif tryb == "MOTION":
+        music.stop_all_sounds()
+        motion_alarm = False
+        motion_aktywny = not motion_aktywny
+        if motion_aktywny:
+            basic.show_icon(IconNames.TARGET)
+            kalibruj_ruch()
+            basic.show_leds("""
+                . . # . .
+                . . # . .
+                . . # . .
+                . . . . .
+                . . # . .
+                """)
+        else:
+            basic.show_icon(IconNames.NO)
 input.on_button_pressed(Button.AB, on_button_pressed_ab)
 
 def on_button_pressed_a():
-    global pozycja_menu, kierunek, emotka_idx, ksztalt_idx, liczba_idx, pet_glod, pet_energia, pet_spi
+    global pozycja_menu, kierunek, emotka_idx, ksztalt_idx, liczba_idx, pet_glod, pet_energia, pet_spi, motion_prog
     basic.pause(50)
     if input.button_is_pressed(Button.B):
         return
@@ -323,10 +372,13 @@ def on_button_pressed_a():
         basic.show_icon(IconNames.HEART)
         basic.pause(250)
         rysuj_peta()
+    elif tryb == "MOTION":
+        motion_prog = max(100, motion_prog - 40)
+        basic.show_number(motion_prog // 40)
 input.on_button_pressed(Button.A, on_button_pressed_a)
 
 def on_button_pressed_b():
-    global pozycja_menu, kierunek, emotka_idx, ksztalt_idx, liczba_idx, pet_energia, pet_glod, pet_spi
+    global pozycja_menu, kierunek, emotka_idx, ksztalt_idx, liczba_idx, pet_energia, pet_glod, pet_spi, motion_prog
     basic.pause(50)
     if input.button_is_pressed(Button.A):
         return
@@ -353,10 +405,15 @@ def on_button_pressed_b():
         basic.show_icon(IconNames.SURPRISED)
         basic.pause(250)
         rysuj_peta()
+    elif tryb == "MOTION":
+        motion_prog = min(600, motion_prog + 40)
+        basic.show_number(motion_prog // 40)
 input.on_button_pressed(Button.B, on_button_pressed_b)
 
 def on_logo_pressed():
-    global tryb
+    global tryb, motion_alarm
+    music.stop_all_sounds()
+    motion_alarm = False
     tryb = "MENU"
     music.play(music.tone_playable(523, music.beat(BeatFraction.SIXTEENTH)),
         music.PlaybackMode.IN_BACKGROUND)
@@ -364,7 +421,11 @@ def on_logo_pressed():
 input.on_logo_event(TouchButtonEvent.PRESSED, on_logo_pressed)
 
 def on_gesture_shake():
+    global motion_alarm
     if tryb == "SNAKE":
+        return
+    if tryb == "MOTION" and motion_aktywny:
+        motion_alarm = True
         return
     for _ in range(3):
         basic.show_leds("""
@@ -396,7 +457,7 @@ def on_gesture_shake():
 input.on_gesture(Gesture.SHAKE, on_gesture_shake)
 
 def on_forever():
-    global tryb, waz, punkty, choinka_krok, pet_glod, pet_energia, pet_tick
+    global tryb, waz, punkty, choinka_krok, pet_glod, pet_energia, pet_tick, motion_alarm
 
     pet_tick += 1
     if pet_tick % 35 == 0:
@@ -409,6 +470,29 @@ def on_forever():
 
     if tryb == "MENU" or tryb == "EMOTES" or tryb == "NUMBERS":
         basic.pause(150)
+        return
+
+    if tryb == "MOTION":
+        if not motion_aktywny:
+            basic.pause(150)
+            return
+        sila = input.acceleration(Dimension.STRENGTH)
+        if abs(sila - motion_baza) > motion_prog:
+            motion_alarm = True
+        if motion_alarm:
+            music.set_volume(255)
+            basic.show_leds("""
+                # # # # #
+                # # # # #
+                # # # # #
+                # # # # #
+                # # # # #
+                """)
+            music.play(music.tone_playable(2637, 140), music.PlaybackMode.UNTIL_DONE)
+            basic.clear_screen()
+            music.play(music.tone_playable(1975, 140), music.PlaybackMode.UNTIL_DONE)
+        else:
+            basic.pause(70)
         return
 
     if tryb == "PET":
