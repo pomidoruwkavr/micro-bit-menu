@@ -1,9 +1,17 @@
 tryb = "MENU"
 pozycja_menu = 0
-LICZBA_OPCJI = 5
+LICZBA_OPCJI = 7
 
 emotka_idx = 0
 LICZBA_EMOTEK = 8
+
+liczba_idx = 0
+LICZBA_CYFR = 6
+
+pet_glod = 80
+pet_energia = 80
+pet_tick = 0
+pet_spi = False
 
 waz = [[2, 2], [2, 3]]
 kierunek = 0
@@ -12,7 +20,35 @@ punkty = 0
 
 choinka_krok = 0
 ksztalt_idx = 0
-LICZBA_KSZTALTOW = 4
+LICZBA_KSZTALTOW = 8
+
+def rysuj_peta():
+    basic.clear_screen()
+    if pet_spi:
+        basic.show_leds("""
+            . . . . .
+            # # . # #
+            . . . . .
+            . . # . .
+            . . . . .
+            """)
+        return
+    if pet_glod <= 25 or pet_energia <= 25:
+        basic.show_icon(IconNames.SAD)
+    elif pet_glod >= 65 and pet_energia >= 65:
+        basic.show_icon(IconNames.HAPPY)
+    else:
+        basic.show_leds("""
+            . # . # .
+            . . . . .
+            . . . . .
+            . # # # .
+            . . . . .
+            """)
+
+def rysuj_liczbe():
+    basic.clear_screen()
+    basic.show_number(liczba_idx + 1)
 
 def rysuj_emotke():
     basic.clear_screen()
@@ -72,6 +108,7 @@ def rysuj_ksztalt(idx, krok):
     if idx == 0:
         rysuj_choinke(krok)
     elif idx == 1:
+        # Kolo / owal
         basic.show_leds("""
             . # # # .
             # . . . #
@@ -80,6 +117,7 @@ def rysuj_ksztalt(idx, krok):
             . # # # .
             """)
     elif idx == 2:
+        # Kwadrat
         basic.show_leds("""
             # # # # #
             # . . . #
@@ -87,13 +125,50 @@ def rysuj_ksztalt(idx, krok):
             # . . . #
             # # # # #
             """)
-    else:
+    elif idx == 3:
+        # Trojkat
+        basic.show_leds("""
+            . . # . .
+            . # . # .
+            . # . # .
+            # . . . #
+            # # # # #
+            """)
+    elif idx == 4:
+        # Trapez
+        basic.show_leds("""
+            . . . . .
+            . # # # .
+            # . . . #
+            # # # # #
+            . . . . .
+            """)
+    elif idx == 5:
+        # Romb
         basic.show_leds("""
             . . # . .
             . # . # .
             # . . . #
+            . # . # .
+            . . # . .
+            """)
+    elif idx == 6:
+        # Krzyzyk / X
+        basic.show_leds("""
             # . . . #
-            # # # # #
+            . # . # .
+            . . # . .
+            . # . # .
+            # . . . #
+            """)
+    else:
+        # Strzalka w gore
+        basic.show_leds("""
+            . . # . .
+            . # # # .
+            # . # . #
+            . . # . .
+            . . # . .
             """)
 
 def rysuj_menu():
@@ -123,9 +198,13 @@ def rysuj_menu():
             # . . . .
             """)
     elif pozycja_menu == 3:
+        basic.show_icon(IconNames.HEART)
+    elif pozycja_menu == 4:
         basic.show_icon(IconNames.HAPPY)
-    else:
+    elif pozycja_menu == 5:
         rysuj_ksztalt(ksztalt_idx, 0)
+    else:
+        basic.show_icon(IconNames.DIAMOND)
 
 def losuj_jedzenie():
     global jedzenie
@@ -157,8 +236,16 @@ def start_snake():
     music.play(music.tone_playable(659, music.beat(BeatFraction.SIXTEENTH)),
         music.PlaybackMode.IN_BACKGROUND)
 
+def start_pet():
+    global tryb, pet_spi
+    tryb = "PET"
+    pet_spi = False
+    rysuj_peta()
+    music.play(music.tone_playable(587, music.beat(BeatFraction.SIXTEENTH)),
+        music.PlaybackMode.IN_BACKGROUND)
+
 def wejdz_w_opcje():
-    global tryb, emotka_idx, choinka_krok, ksztalt_idx
+    global tryb, emotka_idx, choinka_krok, ksztalt_idx, liczba_idx
     if pozycja_menu == 0:
         tryb = "SPEAKER"
         music.play(music.tone_playable(523, music.beat(BeatFraction.EIGHTH)),
@@ -170,29 +257,46 @@ def wejdz_w_opcje():
     elif pozycja_menu == 2:
         start_snake()
     elif pozycja_menu == 3:
+        start_pet()
+    elif pozycja_menu == 4:
         tryb = "EMOTES"
         emotka_idx = 0
         rysuj_emotke()
-    else:
+    elif pozycja_menu == 5:
         tryb = "TREE"
         choinka_krok = 0
         ksztalt_idx = 0
         rysuj_ksztalt(ksztalt_idx, choinka_krok)
         music.play(music.tone_playable(659, music.beat(BeatFraction.EIGHTH)),
             music.PlaybackMode.IN_BACKGROUND)
+    else:
+        tryb = "NUMBERS"
+        liczba_idx = 0
+        rysuj_liczbe()
 
 def on_button_pressed_ab():
+    global pet_spi, pet_energia
     if tryb == "MENU":
         wejdz_w_opcje()
     elif tryb == "SNAKE":
         start_snake()
-    elif tryb == "TREE":
+    elif tryb == "TREE" or tryb == "NUMBERS":
         music.play(music.tone_playable(784, music.beat(BeatFraction.EIGHTH)),
             music.PlaybackMode.IN_BACKGROUND)
+    elif tryb == "PET":
+        pet_spi = not pet_spi
+        if pet_spi:
+            pet_energia = min(100, pet_energia + 20)
+            music.play(music.tone_playable(392, music.beat(BeatFraction.EIGHTH)),
+                music.PlaybackMode.IN_BACKGROUND)
+        else:
+            music.play(music.tone_playable(587, music.beat(BeatFraction.EIGHTH)),
+                music.PlaybackMode.IN_BACKGROUND)
+        rysuj_peta()
 input.on_button_pressed(Button.AB, on_button_pressed_ab)
 
 def on_button_pressed_a():
-    global pozycja_menu, kierunek, emotka_idx, ksztalt_idx
+    global pozycja_menu, kierunek, emotka_idx, ksztalt_idx, liczba_idx, pet_glod, pet_energia, pet_spi
     basic.pause(50)
     if input.button_is_pressed(Button.B):
         return
@@ -207,10 +311,22 @@ def on_button_pressed_a():
     elif tryb == "TREE":
         ksztalt_idx = (ksztalt_idx - 1 + LICZBA_KSZTALTOW) % LICZBA_KSZTALTOW
         rysuj_ksztalt(ksztalt_idx, choinka_krok)
+    elif tryb == "NUMBERS":
+        liczba_idx = (liczba_idx - 1 + LICZBA_CYFR) % LICZBA_CYFR
+        rysuj_liczbe()
+    elif tryb == "PET":
+        pet_spi = False
+        pet_glod = min(100, pet_glod + 25)
+        pet_energia = min(100, pet_energia + 5)
+        music.play(music.tone_playable(659, music.beat(BeatFraction.SIXTEENTH)),
+            music.PlaybackMode.IN_BACKGROUND)
+        basic.show_icon(IconNames.HEART)
+        basic.pause(250)
+        rysuj_peta()
 input.on_button_pressed(Button.A, on_button_pressed_a)
 
 def on_button_pressed_b():
-    global pozycja_menu, kierunek, emotka_idx, ksztalt_idx
+    global pozycja_menu, kierunek, emotka_idx, ksztalt_idx, liczba_idx, pet_energia, pet_glod, pet_spi
     basic.pause(50)
     if input.button_is_pressed(Button.A):
         return
@@ -225,6 +341,18 @@ def on_button_pressed_b():
     elif tryb == "TREE":
         ksztalt_idx = (ksztalt_idx + 1) % LICZBA_KSZTALTOW
         rysuj_ksztalt(ksztalt_idx, choinka_krok)
+    elif tryb == "NUMBERS":
+        liczba_idx = (liczba_idx + 1) % LICZBA_CYFR
+        rysuj_liczbe()
+    elif tryb == "PET":
+        pet_spi = False
+        pet_energia = max(0, pet_energia - 15)
+        pet_glod = max(0, pet_glod - 10)
+        music.play(music.tone_playable(880, music.beat(BeatFraction.SIXTEENTH)),
+            music.PlaybackMode.IN_BACKGROUND)
+        basic.show_icon(IconNames.SURPRISED)
+        basic.pause(250)
+        rysuj_peta()
 input.on_button_pressed(Button.B, on_button_pressed_b)
 
 def on_logo_pressed():
@@ -261,13 +389,31 @@ def on_gesture_shake():
         rysuj_emotke()
     elif tryb == "TREE":
         rysuj_ksztalt(ksztalt_idx, choinka_krok)
+    elif tryb == "NUMBERS":
+        rysuj_liczbe()
+    elif tryb == "PET":
+        rysuj_peta()
 input.on_gesture(Gesture.SHAKE, on_gesture_shake)
 
 def on_forever():
-    global tryb, waz, punkty, choinka_krok
+    global tryb, waz, punkty, choinka_krok, pet_glod, pet_energia, pet_tick
 
-    if tryb == "MENU" or tryb == "EMOTES":
+    pet_tick += 1
+    if pet_tick % 35 == 0:
+        if pet_spi:
+            pet_energia = min(100, pet_energia + 8)
+            pet_glod = max(0, pet_glod - 3)
+        else:
+            pet_glod = max(0, pet_glod - 5)
+            pet_energia = max(0, pet_energia - 4)
+
+    if tryb == "MENU" or tryb == "EMOTES" or tryb == "NUMBERS":
         basic.pause(150)
+        return
+
+    if tryb == "PET":
+        rysuj_peta()
+        basic.pause(450)
         return
 
     if tryb == "TREE":
